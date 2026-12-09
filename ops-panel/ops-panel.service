@@ -1,0 +1,18 @@
+[Unit]
+Description=AI Ops Panel (internal monitoring console)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/deploy/apps/ops-panel
+EnvironmentFile=/home/deploy/apps/ops-panel/.env
+Environment=TZ=Asia/Shanghai
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /home/deploy/apps/ops-panel/server.py --host 127.0.0.1 --port 19323
+Restart=always
+RestartSec=5
+KillMode=process
+
+[Install]
+WantedBy=default.target

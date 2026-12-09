@@ -1,0 +1,160 @@
+{
+  "systems": [
+    {
+      "id": "gateway",
+      "name": "统一网关 (Caddy)",
+      "port": 9320,
+      "proto": "https",
+      "health_url": "https://127.0.0.1:9320/",
+      "insecure_tls": true,
+      "restart": {
+        "type": "script",
+        "argv": ["/home/deploy/gateway/start.sh"]
+      },
+      "stop": null,
+      "restart_warning": "运维面板也经由 Caddy 网关访问，重启期间连接会短暂断开数秒，随后自动重连。",
+      "prefixes": ["/home/deploy/gateway"],
+      "logs": [
+        {"id": "gateway.caddy", "label": "网关服务日志 (caddy.log)", "path": "/home/deploy/gateway/logs/caddy.log"},
+        {"id": "gateway.access", "label": "网关访问日志 (access.log)", "path": "/home/deploy/gateway/logs/access.log"},
+        {"id": "gateway.watchdog", "label": "网关探活日志 (watchdog.log)", "path": "/home/deploy/gateway/logs/watchdog.log"}
+      ]
+    },
+    {
+      "id": "pickup",
+      "name": "客户自提系统",
+      "port": 19320,
+      "proto": "http",
+      "health_url": "http://127.0.0.1:19320/api/health",
+      "insecure_tls": false,
+      "restart": {
+        "type": "script",
+        "argv": ["/home/deploy/pickup-system/start.sh"]
+      },
+      "stop": {
+        "type": "pid_port",
+        "port": 19320,
+        "pid_file": "/home/deploy/pickup-system/server.pid",
+        "watchdog_match": "/home/deploy/pickup-system/watchdog.sh"
+      },
+      "prefixes": ["/home/deploy/pickup-system"],
+      "logs": [
+        {"id": "pickup.server", "label": "服务日志 (server.log)", "path": "/home/deploy/pickup-system/server.log"},
+        {"id": "pickup.cron", "label": "定时推送日志 (cron_jobs.log)", "path": "/home/deploy/pickup-system/cron_jobs.log"},
+        {"id": "pickup.backup", "label": "备份日志 (backup.log)", "path": "/home/deploy/pickup-system/backup.log"},
+        {"id": "pickup.purge", "label": "清理日志 (purge.log)", "path": "/home/deploy/pickup-system/purge.log"}
+      ]
+    },
+    {
+      "id": "delivery",
+      "name": "发货跟踪系统",
+      "port": 19321,
+      "proto": "http",
+      "health_url": "http://127.0.0.1:19321/api/health",
+      "insecure_tls": false,
+      "restart": {
+        "type": "script",
+        "argv": ["/home/deploy/delivery-system/start.sh"]
+      },
+      "stop": {
+        "type": "pid_port",
+        "port": 19321,
+        "pid_file": "/home/deploy/delivery-system/server.pid",
+        "watchdog_match": "/home/deploy/delivery-system/watchdog.sh"
+      },
+      "prefixes": ["/home/deploy/delivery-system"],
+      "logs": [
+        {"id": "delivery.server", "label": "服务日志 (server.log)", "path": "/home/deploy/delivery-system/server.log"}
+      ]
+    },
+    {
+      "id": "cockpit",
+      "name": "营销驾驶舱",
+      "port": 9321,
+      "proto": "https",
+      "health_url": "https://127.0.0.1:9321/api/health",
+      "insecure_tls": true,
+      "restart": {
+        "type": "systemd_user",
+        "unit": "sales-cockpit.service"
+      },
+      "stop": {
+        "type": "systemd_user",
+        "unit": "sales-cockpit.service"
+      },
+      "prefixes": ["/home/deploy/apps/sales-cockpit", "sales-cockpit-"],
+      "logs": [
+        {"id": "cockpit.web", "label": "主服务日志 (journal)", "journal_unit": "sales-cockpit.service", "user": true},
+        {"id": "cockpit.sync", "label": "台账同步日志 (sync)", "journal_unit": "sales-cockpit-sync.service", "user": true},
+        {"id": "cockpit.rules", "label": "规则推送日志 (rules)", "journal_unit": "sales-cockpit-rules.service", "user": true},
+        {"id": "cockpit.heartbeat", "label": "心跳检查日志 (heartbeat)", "journal_unit": "sales-cockpit-heartbeat.service", "user": true},
+        {"id": "cockpit.writeback", "label": "回写日志 (writeback)", "journal_unit": "sales-cockpit-writeback.service", "user": true},
+        {"id": "cockpit.rollover", "label": "计划结转日志 (plan-rollover)", "journal_unit": "sales-cockpit-plan-rollover.service", "user": true}
+      ]
+    },
+    {
+      "id": "trade",
+      "name": "外贸单证 AI",
+      "port": 8000,
+      "proto": "http",
+      "health_url": "http://127.0.0.1:8000/api/health",
+      "insecure_tls": false,
+      "restart": {
+        "type": "systemd_user",
+        "unit": "foreign-trade-web.service"
+      },
+      "stop": {
+        "type": "systemd_user",
+        "unit": "foreign-trade-web.service"
+      },
+      "prefixes": ["/home/deploy/foreign-trade-doc-ai", "foreign-trade-"],
+      "logs": [
+        {"id": "trade.web", "label": "主服务日志 (journal)", "journal_unit": "foreign-trade-web.service", "user": true}
+      ]
+    },
+    {
+      "id": "forecast",
+      "name": "发货预测提醒",
+      "port": 19322,
+      "proto": "http",
+      "health_url": "http://127.0.0.1:19322/api/health",
+      "insecure_tls": false,
+      "restart": {
+        "type": "forecast",
+        "pid_file": "/home/deploy/apps/forecast-watcher/web.pid",
+        "start_script": "/home/deploy/apps/forecast-watcher/start.sh"
+      },
+      "stop": {
+        "type": "pid_port",
+        "port": 19322,
+        "pid_file": "/home/deploy/apps/forecast-watcher/web.pid",
+        "watchdog_match": "/home/deploy/apps/forecast-watcher/watchdog.sh"
+      },
+      "prefixes": ["/home/deploy/apps/forecast-watcher"],
+      "logs": [
+        {"id": "forecast.web", "label": "Web 服务日志 (web.log)", "path": "/home/deploy/apps/forecast-watcher/logs/web.log"},
+        {"id": "forecast.cron", "label": "定时任务日志 (cron.log)", "path": "/home/deploy/apps/forecast-watcher/logs/cron.log"},
+        {"id": "forecast.watchdog", "label": "探活日志 (watchdog.log)", "path": "/home/deploy/apps/forecast-watcher/logs/watchdog.log"}
+      ]
+    },
+    {
+      "id": "ops_panel",
+      "name": "运维面板 (本系统)",
+      "port": 19323,
+      "proto": "http",
+      "health_url": "http://127.0.0.1:19323/",
+      "insecure_tls": false,
+      "restart": null,
+      "stop": null,
+      "prefixes": ["/home/deploy/apps/ops-panel", "ops-panel"],
+      "logs": [
+        {"id": "ops.service", "label": "面板服务日志 (journal)", "journal_unit": "ops-panel.service", "user": true},
+        {"id": "ops.audit", "label": "运维审计日志 (audit.log)", "path": "/home/deploy/apps/ops-panel/data/audit.log"}
+      ]
+    }
+  ],
+  "allowed_timer_globs": ["sales-cockpit-*.timer"],
+  "allowed_service_globs": ["sales-cockpit-*.service", "foreign-trade-web.service"],
+  "max_log_lines": 2000,
+  "audit_log_path": "/home/deploy/apps/ops-panel/data/audit.log"
+}

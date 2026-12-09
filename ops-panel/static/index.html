@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>服务器运维面板</title>
+  <link rel="stylesheet" href="static/style.css" />
+</head>
+<body>
+  <div id="login-view" class="login-wrap hidden">
+    <form id="login-form" class="login-card">
+      <div class="login-brand">OPS CONSOLE</div>
+      <h1>服务器运维面板</h1>
+      <p class="muted">主机监控 · 业务系统 · 定时任务 · 机器人通知</p>
+      <label for="login-password">管理员密码</label>
+      <input id="login-password" type="password" autocomplete="current-password" placeholder="请输入运维密码" required />
+      <div id="login-error" class="error-text hidden"></div>
+      <button type="submit" id="login-submit" class="btn btn-primary btn-block">登录</button>
+    </form>
+  </div>
+
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-badge">OPS</span>
+        <div>
+          <div class="brand-title">服务器运维面板</div>
+          <div id="host-subtitle" class="brand-sub">加载中...</div>
+        </div>
+      </div>
+      <nav class="nav-tabs" id="nav-tabs">
+        <button class="tab-btn active" data-tab="overview">总览</button>
+        <button class="tab-btn" data-tab="systems">系统与日志</button>
+        <button class="tab-btn" data-tab="tasks">定时任务</button>
+        <button class="tab-btn" data-tab="bots">机器人</button>
+        <button class="tab-btn" data-tab="audit">操作记录</button>
+      </nav>
+      <div class="topbar-right">
+        <span id="refresh-status" class="pill pill-muted">5s 自动刷新</span>
+        <button id="refresh-now-btn" class="btn btn-sm">立即刷新</button>
+        <button id="logout-btn" class="btn btn-sm btn-ghost">退出</button>
+      </div>
+    </header>
+
+    <div id="gateway-banner" class="banner hidden">
+      正在重启 Caddy 网关，连接可能短暂中断，正在自动轮询恢复中...
+    </div>
+
+    <main class="main-content">
+      <!-- 1. 总览 -->
+      <section id="tab-overview" class="tab-panel active">
+        <div id="metric-cards" class="grid-5"></div>
+        <div class="grid-2 mt-16">
+          <div class="card">
+            <div class="card-head">
+              <h3>CPU 与内存趋势 (近 1 小时)</h3>
+              <span class="muted small">蓝色: CPU% &nbsp; 绿色: 内存%</span>
+            </div>
+            <canvas id="chart-cpu-mem" height="190"></canvas>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>网络吞吐趋势 (KB/s)</h3>
+              <span class="muted small">青色: 下行 RX &nbsp; 琥珀: 上行 TX</span>
+            </div>
+            <canvas id="chart-net" height="190"></canvas>
+          </div>
+        </div>
+        <div class="card mt-16">
+          <div class="card-head">
+            <h3>业务系统运行状态</h3>
+            <span class="muted small">每 5 秒探测端口与健康接口</span>
+          </div>
+          <div id="overview-systems" class="grid-sys"></div>
+        </div>
+        <div class="card mt-16">
+          <div class="card-head">
+            <h3>进程 Top 10 (按 CPU / 内存)</h3>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>PID</th>
+                  <th>进程名</th>
+                  <th>CPU%</th>
+                  <th>内存 (MB)</th>
+                  <th>命令行</th>
+                </tr>
+              </thead>
+              <tbody id="top-procs-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 系统与日志 -->
+      <section id="tab-systems" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h3>系统实例管理</h3>
+          </div>
+          <div id="systems-detail-list" class="sys-detail-grid"></div>
+        </div>
+        <div class="card mt-16">
+          <div class="card-head">
+            <h3>日志查看器</h3>
+            <div class="toolbar">
+              <select id="log-source-select"></select>
+              <select id="log-lines-select">
+                <option value="100">最近 100 行</option>
+                <option value="200" selected>最近 200 行</option>
+                <option value="500">最近 500 行</option>
+                <option value="1000">最近 1000 行</option>
+                <option value="2000">最近 2000 行</option>
+              </select>
+              <input id="log-filter-input" type="text" placeholder="关键字过滤/高亮..." />
+              <label class="checkbox-label">
+                <input id="log-auto-refresh" type="checkbox" checked /> 5s 自动刷新
+              </label>
+              <button id="log-refresh-btn" class="btn btn-sm">刷新日志</button>
+            </div>
+          </div>
+          <div id="log-note" class="muted small mb-8"></div>
+          <pre id="log-viewer" class="log-box">请选择日志源...</pre>
+        </div>
+      </section>
+
+      <!-- 3. 定时任务 -->
+      <section id="tab-tasks" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h3>定时任务总览</h3>
+            <div class="toolbar">
+              <select id="task-system-filter">
+                <option value="all">全部系统</option>
+              </select>
+              <select id="task-source-filter">
+                <option value="all">全部来源</option>
+                <option value="cron">crontab</option>
+                <option value="user_timer">用户级 systemd timer</option>
+                <option value="sys_timer">系统级 systemd timer</option>
+              </select>
+              <button id="tasks-refresh-btn" class="btn btn-sm">刷新任务</button>
+            </div>
+          </div>
+          <div id="tasks-summary" class="muted small mb-8"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>来源</th>
+                  <th>归属系统</th>
+                  <th>任务名称 / 命令</th>
+                  <th>计划表达式</th>
+                  <th>下次执行 (倒计时)</th>
+                  <th>上次执行</th>
+                  <th>上次结果</th>
+                  <th>状态</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="tasks-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 机器人 -->
+      <section id="tab-bots" class="tab-panel">
+        <div id="bots-container"></div>
+      </section>
+
+      <!-- 5. 操作记录 -->
+      <section id="tab-audit" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h3>操作审计记录 (最近 200 条)</h3>
+            <button id="audit-refresh-btn" class="btn btn-sm">刷新记录</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>来源 IP</th>
+                  <th>动作</th>
+                  <th>目标</th>
+                  <th>结果</th>
+                  <th>详情</th>
+                </tr>
+              </thead>
+              <tbody id="audit-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 确认弹窗 -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 id="modal-title">确认操作</h3>
+      <p id="modal-message"></p>
+      <div id="modal-warning" class="warn-box hidden"></div>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn">取消</button>
+        <button id="modal-confirm" class="btn btn-danger">确认执行</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="static/app.js"></script>
+</body>
+</html>
